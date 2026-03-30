@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista de Compras</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Lista Rápida</h1>
+            <div class="total-container">
+                <div class="total">Total: <span class="currency">R$ <span id="totalAmount">0,00</span></span></div>
+            </div>
+        </div>
+
+        <div class="form-container">
+            <form id="shoppingForm">
+                <div class="input-group">
+                    <div class="form-group">
+                        <label for="itemName">Nome do Item</label>
+                        <input type="text" id="itemName" placeholder="Ex: Arroz, Feijão..." required>
+                    </div>
+                    <div class="form-group">
+                        <label for="itemQuantity">Quantidade</label>
+                        <input type="number" id="itemQuantity" min="1" value="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="itemPrice">Preço (R$)</label>
+                        <input type="number" id="itemPrice" step="0.01" min="0" placeholder="0,00" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="submitBtn">Adicionar</button>
+                </div>
+            </form>
+
+            <div class="shopping-list">
+                <div id="itemsList">
+                    <div class="empty-state">
+                        <div style="font-size: 4em; margin-bottom: 20px; opacity: 0.3;">🛍️</div>
+                        <h3>Sua lista está vazia</h3>
+                        <p>Adicione itens acima para começar suas compras!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        let items = [];
+        let editingIndex = -1
+
+        const form =  document.getElementById('shoppingForm');
+        const itemList = document.getElementById('itemsList');
+        const totalAmount = document.getElementById('totalAmount');
+        const submitBtn = document.getElementById('submitBtn');
+
+        // Formatação de moeada
+        function formatCurrency(value) {
+            return value.toLocaleString('pt-BR', { 
+                minimumFractionDigits: 2, 
+                maximumFractionDigits: 2
+          });  
+        }
+
+        function calculateTotal() {
+            const total = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
+            totalAmount.textContent = formatCurrency(total);
+        }
+        
+        function renderList() {
+            if (items.length ===0) {
+                itemList.innerHTML = `
+                    <div class="empty-state">
+                        <div style="font-size: 4em; margin-bottom: 20px; opacity: 0.3;">🛍️</div>
+                        <h3>Sua lista está vazia</h3>
+                        <p>Adicione itens acima para começar suas compras!</p>
+                    </div>
+                `;
+                return;
+            }
+         
+        itemsList.innerHTML = items.map((item, index) => `
+             <div class="list-item fade-in">
+                 <div class="item-name">${item.name}</div>
+                    <div class="item-quantity">${item.quantity}x</div>
+                    <div class="item-price">R$ ${formatCurrency(item.price)}</div>
+                    <div class="item-total">R$ ${formatCurrency(item.quantity * item.price)}</div>
+                    <div class="action-buttons">
+                        <button class="btn btn-edit" onclick="editItem(${index})">✏️</button>
+                        <button class="btn btn-delete" onclick="deleteItem(${index})">🗑️</button>
+                    </div>
+                 </div>
+                `).join('');
+
+            calculateTotal();
+        }
+
+        // adicionar/editar item
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const name = document.getElementById('itemName').value.trim();
+            const quantity = parseInt(document.getElementById('itemQuantity').value);
+            const price = parseFloat(document.getElementById('itemPrice').value);
+
+            if (!name || quantity <= 0 || price < 0) {
+                alert('Por favor, preencha todos os campos corretamente.');
+                return;
+            }
+            
+            const item = { name, quantity, price };
+
+            if (editingIndex >= 0) {
+                items[editingIndex] = item;
+                editingIndex = -1;
+                submitBtn.textContent = 'Adicionar';
+                submitBtn.className = 'btn btn-primary';
+            } else {
+                items.push(item);
+            }
+
+            form.reset();
+            document.getElementById('itemQuantity').value = 1;
+            renderList();
+        });
+
+        // editar item
+
+        function editItem(index) {
+            const item = items[index];
+
+            document.getElementById('itemName').value = item.name;
+            document.getElementById('itemQuantity').value = item.quantity;
+            document.getElementById('itemPrice').value = item.price;
+
+            editingIndex = index;
+            submitBtn.textContent = 'Salvar';
+            submitBtn.className = 'btn btn-edit';
+
+            document.getElementById('itemName').focus();
+        }
+
+        // deletar item
+
+        function deleteItem(index) {
+            if (confirm('Tem certeza que deseja remover este item?')) {
+                items.splice(index, 1);
+
+                if (editingIndex === index) {
+                    editingIndex = -1;
+                    submitBtn.textContent = 'Adicionar';
+                    submitBtn.className = 'btn btn-primary';
+                    form.reset();
+                    document.getElementById('itemQuantity').value = 1;
+                } else if (editingIndex > index) {
+                    editingIndex--;
+                }
+
+                renderList();
+            }
+        }
+
+        // Formatação automática do campo preço
+        document.getElementById('itemPrice').addEventListener('input', function(e) {
+            let value = e.target.value;
+            if(value && !isNaN(value)) {
+                 e.target.style.color = '#27ae60';
+            } else {
+                e.target.style.color = '#333';
+            }
+        });
+
+        // Exportar para Excel
+        function exportToExcel() {
+            if (items.length === 0) {
+                alert('A lista está vazia. Adicione itens antes de exportar.');
+                return;
+            }
+
+            // Criar dados para o Excel
+            const data = [
+             ['Lista de Compras'], 
+             [''],
+             ['Item', 'Quantidade', 'Preço Unitário (R$)', 'Total (R$)']
+            ];
+
+        // Adicionar itens
+        items.forEach(item => {
+            data.push([
+                item.name,
+                item.quantity,
+                `R$ ${formatCurrency(item.price)}`,
+                `R$ ${formatCurrency(item.quantity * item.price)}`
+            ]);
+        });
+
+         // Adicionar linha vazia e total
+         data.push(['']);
+         const totalValue = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
+         data.push(['TOTAL GERAL', '', '', `R$ ${formatCurrency(totalValue)}`]);
+         data.push(['']);
+         data.push([`Gerado em: ${new Date().toLocaleString('pt-BR')}`]);
+
+          // Converter para formato CSV
+
+          const csvContent = data.map(row => 
+                row.map(cell => {
+                    // Escapar aspas duplas e envolver em aspas se necessário
+                    const cellStr = String(cell);
+                    if (cellStr.includes(',') || cellStr.includes('"') || cellStr.includes('\n')) {
+                        return '"' + cellStr.replace(/"/g, '""') + '"';
+                    }
+                    return cellStr;
+                }).join(',')
+            ).join('\n');
+
+           // Criar e baixar arquivo
+           const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+           const link = document.createElement('a');
+           const url = URL.createObjectURL(blob);
+           
+           link.setAttribute('href', url);
+           link.setAttribute('download', `lista_compras_${new Date().toISOString().split('T')[0]}.csv`);
+           link.style.visibility = 'hidden';
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+        }
+
+        // Inicializar
+        renderList();
+
+    </script>
+</body>
+</html>
